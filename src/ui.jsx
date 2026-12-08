@@ -59,9 +59,9 @@ export function Toaster() {
 }
 
 // ---------- Barre de progression vers une cible ----------
-export function Bar({ label, value, target, unit = 'g' }) {
-  const pct = Math.min(100, (value / target) * 100);
-  const over = value > target * 1.1;
+export function Bar({ label, value, target, unit = 'g', overIsBad = true }) {
+  const pct = value == null ? 0 : Math.min(100, (value / target) * 100);
+  const over = overIsBad && value != null && value > target * 1.1;
   return (
     <div class="bar">
       <div class="bar-top">
@@ -132,6 +132,7 @@ const PATHS = {
   bookmark: 'M6 3h12v18l-6-4-6 4z',
   edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
   check: 'M5 12l5 5 9-10',
+  download: 'M12 4v11M7 10l5 5 5-5M5 20h14',
 };
 
 export function Icon({ name, size = 22, fill }) {

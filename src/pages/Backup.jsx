@@ -1,6 +1,5 @@
 import { useRef } from 'preact/hooks';
 import { db, exportAll, importAll, setSetting, useLive } from '../db.js';
-import { refreshCustom } from '../foods.js';
 import { Icon, toast } from '../ui.jsx';
 import { dateStr, fmtDay, today } from '../util.js';
 
@@ -9,10 +8,11 @@ const DAY = 86400000;
 export function useBackupDue() {
   const info = useLive(async () => ({
     last: (await db.settings.get('lastExport'))?.value ?? null,
-    count: await db.entries.count(),
+    first: (await db.entries.orderBy('date').first())?.date ?? null,
   }), [], null);
-  if (!info || !info.count) return false;
-  return !info.last || Date.now() - info.last > 7 * DAY;
+  if (!info || !info.first) return false;
+  if (info.last) return Date.now() - info.last > 7 * DAY;
+  return info.first <= dateStr(new Date(Date.now() - 7 * DAY)); // jamais sauvegardé et une semaine de données
 }
 
 export function BackupCard() {
@@ -51,7 +51,6 @@ export function BackupCard() {
       const when = data.exportedAt ? new Date(data.exportedAt).toLocaleString('fr-FR') : '?';
       if (!confirm(`Restaurer la sauvegarde du ${when} ?\nToutes les données actuelles de l'app seront remplacées.`)) return;
       await importAll(data);
-      await refreshCustom();
       toast('Données restaurées');
     } catch (err) {
       toast('Import impossible : ' + err.message);

@@ -9,7 +9,6 @@
     "preview": "vite preview --host"
   },
   "dependencies": {
-    "barcode-detector": "^3.2.4",
     "dexie": "^4.4.7",
     "preact": "^11.2.0"
   },

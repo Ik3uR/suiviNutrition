@@ -9,13 +9,6 @@ export const MEALS = [
 ];
 export const mealLabel = (id) => MEALS.find((m) => m.id === id)?.label ?? id;
 
-export function mealForNow(d = new Date()) {
-  const h = d.getHours() + d.getMinutes() / 60;
-  if (h < 10.5) return 'pdj';
-  if (h < 15) return 'dej';
-  if (h < 18) return 'col';
-  return 'din';
-}
 
 const z = (n) => String(n).padStart(2, '0');
 export const dateStr = (d = new Date()) => `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`;
@@ -42,32 +35,35 @@ export function fmtDay(s, opts = { weekday: 'long', day: 'numeric', month: 'long
 }
 export const fmtShort = (s) => parseDate(s).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric' });
 
-/** Valeurs nutritionnelles pour `grams` grammes, à partir des valeurs pour 100 g. */
+const KEYS = ['kcal', 'p', 'g', 'l'];
+
+/** Valeurs pour `grams` grammes à partir des valeurs pour 100 g. Une valeur inconnue (null) reste null. */
 export function macrosFor(per100, grams) {
-  const k = grams / 100;
-  return {
-    kcal: (per100.kcal ?? 0) * k,
-    p: (per100.p ?? 0) * k,
-    g: (per100.g ?? 0) * k,
-    l: (per100.l ?? 0) * k,
-  };
+  const out = {};
+  for (const k of KEYS) out[k] = per100?.[k] == null || grams == null ? null : (per100[k] * grams) / 100;
+  return out;
 }
 
+/** Somme en ignorant les valeurs inconnues ; null si aucune valeur connue. */
 export function sumMacros(list) {
-  const t = { kcal: 0, p: 0, g: 0, l: 0 };
+  const t = { kcal: null, p: null, g: null, l: null };
   for (const e of list) {
-    t.kcal += e.kcal || 0;
-    t.p += e.p || 0;
-    t.g += e.g || 0;
-    t.l += e.l || 0;
+    for (const k of KEYS) if (e?.[k] != null) t[k] = (t[k] ?? 0) + e[k];
   }
   return t;
 }
 
-export const r0 = (n) => Math.round(n || 0);
-export const r1 = (n) => Math.round((n || 0) * 10) / 10;
+/** Moyenne des valeurs connues d'une liste de nombres (null ignorés). */
+export function avg(xs) {
+  const v = xs.filter((x) => x != null);
+  return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+}
+
+export const r0 = (n) => (n == null ? null : Math.round(n));
+export const r1 = (n) => (n == null ? null : Math.round(n * 10) / 10);
+/** Nombre au format français ; « – » si la valeur est inconnue. */
 export const fmtNum = (n, d = 0) =>
-  (n ?? 0).toLocaleString('fr-FR', { maximumFractionDigits: d, minimumFractionDigits: 0 });
+  n == null ? '–' : n.toLocaleString('fr-FR', { maximumFractionDigits: d, minimumFractionDigits: 0 });
 export const round5 = (n) => Math.max(5, Math.round(n / 5) * 5);
 
 /** Lit un nombre saisi au clavier (virgule acceptée). */
@@ -79,14 +75,31 @@ export function num(v) {
 
 /** Écart à la cible : 'ok' (±10 %), 'warn' (±20 %), 'bad'. */
 export function gapLevel(value, target) {
+  if (value == null) return '';
   const r = Math.abs(value / target - 1);
   if (r <= 0.1) return 'ok';
   if (r <= 0.2) return 'warn';
   return 'bad';
 }
 
-export const SOURCE_LABEL = {
-  ciqual: 'Ciqual 2025 (ANSES)',
-  off: 'Open Food Facts',
-  perso: 'Étiquette (saisie perso)',
+export const SOURCES = {
+  ciqual: { label: 'Ciqual', long: 'Ciqual 2025 (ANSES)', sure: true },
+  off: { label: 'OFF', long: 'Open Food Facts', sure: true },
+  etiquette: { label: 'Étiquette', long: "Valeurs de l'étiquette", sure: true },
+  approche: { label: 'Approché', long: 'Équivalent Ciqual le plus proche', sure: false },
+  estime: { label: 'Estimé', long: 'Estimation, à valider', sure: false },
+  perso: { label: 'Étiquette', long: "Valeurs de l'étiquette", sure: true }, // saisies v1
 };
+
+/** Part (en %) des kcal venant d'une source vérifiée (Ciqual, OFF, étiquette). */
+export function reliability(foods) {
+  let all = 0;
+  let sure = 0;
+  for (const f of foods) {
+    if (f.kcal == null) continue;
+    all += f.kcal;
+    if (SOURCES[f.source]?.sure) sure += f.kcal;
+  }
+  return all > 0 ? Math.round((sure / all) * 100) : null;
+}
+

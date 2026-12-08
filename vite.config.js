@@ -11,7 +11,7 @@ export default defineConfig({
     preact(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icons/*.png', 'ciqual.json'],
+      includeAssets: ['icons/*.png', 'ciqual.json', 'ciqual-claude.csv'],
       manifest: {
         name: 'Suivi Nutrition',
         short_name: 'Nutrition',
@@ -28,7 +28,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,png,svg,json,wasm}'],
+        globPatterns: ['**/*.{js,css,html,png,svg,json,csv}'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
       },
     }),
