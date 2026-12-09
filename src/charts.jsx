@@ -1,151 +1,142 @@
 import { useState } from 'preact/hooks';
 import { addDays, fmtNum, fmtShort, parseDate } from './util.js';
 
-// Graphiques SVG légers : une seule couleur de série (--chart), cible en pointillé neutre.
+// Graphiques SVG épurés : une seule couleur (--accent), cible en pointillé, valeur affichée au toucher.
 const W = 340;
-const H = 150;
-const PAD = { l: 34, r: 8, t: 10, b: 22 };
-const IW = W - PAD.l - PAD.r;
-const IH = H - PAD.t - PAD.b;
 
-const dLabel = (d) => parseDate(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
-
-/** Arrondit à une valeur « ronde » (1, 2, 2,5, 5 × 10^n). */
-function nice(v) {
-  if (v <= 0) return 0;
-  const e = 10 ** Math.floor(Math.log10(v));
-  const f = v / e;
-  return (f < 1.5 ? 1 : f < 2.25 ? 2 : f < 3.5 ? 2.5 : f < 7.5 ? 5 : 10) * e;
-}
-
-function niceDomain(values, extra = [], padRatio = 0.08, zero = false) {
-  const v = [...values, ...extra].filter((x) => x != null);
-  if (!v.length) return [0, 1];
-  let lo = zero ? 0 : Math.min(...v);
-  let hi = Math.max(...v);
-  if (lo === hi) {
-    lo -= 1;
-    hi += 1;
-  }
-  const pad = (hi - lo) * padRatio;
-  return [zero ? 0 : lo - pad, hi + pad];
-}
-
-/** Anneau de progression (kcal du jour vs cible). */
-export function Ring({ value, target, size = 132 }) {
-  const r = 52;
+/** Anneau de progression. */
+export function Ring({ value, target, size = 216, stroke = 14, children }) {
+  const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const pct = value == null ? 0 : Math.min(1, value / target);
   const over = value != null && value > target * 1.1;
   return (
-    <svg width={size} height={size} viewBox="0 0 132 132" role="img" aria-label={`${fmtNum(value)} sur ${fmtNum(target)} kcal`}>
-      <circle cx="66" cy="66" r={r} fill="none" stroke="var(--line)" stroke-width="12" />
-      <circle
-        cx="66" cy="66" r={r} fill="none"
-        stroke={over ? 'var(--bad)' : 'var(--chart)'} stroke-width="12" stroke-linecap="round"
-        stroke-dasharray={`${c * pct} ${c}`} transform="rotate(-90 66 66)"
-      />
-      <text x="66" y="64" text-anchor="middle" class="ring-val">{fmtNum(value == null ? null : Math.round(value))}</text>
-      <text x="66" y="84" text-anchor="middle" class="ring-sub">/ {fmtNum(target)} kcal</text>
-    </svg>
-  );
-}
-
-function Frame({ title, unit, display, legend, children, empty }) {
-  return (
-    <div class="card chart-card">
-      <div class="chart-head">
-        <h3>{title}</h3>
-        <span class="chart-val">{display}</span>
-      </div>
-      {legend}
-      {empty ? <p class="muted small chart-empty">Pas encore de données sur la période.</p> : children}
-      {unit && <span class="sr-only">{unit}</span>}
+    <div class="ring" style={{ width: size, height: size }}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--track)" stroke-width={stroke} />
+        <circle
+          cx={size / 2} cy={size / 2} r={r} fill="none"
+          stroke={over ? 'var(--over)' : 'var(--accent)'} stroke-width={stroke} stroke-linecap="round"
+          stroke-dasharray={`${c * pct} ${c}`} transform={`rotate(-90 ${size / 2} ${size / 2})`}
+          style={{ transition: 'stroke-dasharray .4s ease' }}
+        />
+      </svg>
+      <div class="ring-inner">{children}</div>
     </div>
   );
 }
 
-function YAxis({ ticks, y, fmt }) {
-  return ticks.map((t) => (
-    <g key={t}>
-      <line x1={PAD.l} x2={W - PAD.r} y1={y(t)} y2={y(t)} class="grid" />
-      <text x={PAD.l - 6} y={y(t) + 4} text-anchor="end" class="axis">{fmt(t)}</text>
-    </g>
-  ));
-}
-
-function XLabels({ days }) {
-  if (!days.length) return null;
+/** Barres verticales Lun → Dim avec ligne de cible. days: [{ d, value }] */
+export function WeekBars({ days, target, onPick, todayStr }) {
+  const H = 150;
+  const top = 18;
+  const base = H - 24;
+  const max = Math.max(target * 1.25, ...days.map((x) => x.value || 0));
+  const y = (v) => base - (v / max) * (base - top);
+  const slot = W / 7;
+  const bw = Math.min(26, slot - 14);
   return (
-    <>
-      <text x={PAD.l} y={H - 6} class="axis">{dLabel(days[0])}</text>
-      <text x={W - PAD.r} y={H - 6} text-anchor="end" class="axis">{dLabel(days[days.length - 1])}</text>
-    </>
+    <svg viewBox={`0 0 ${W} ${H}`} class="chart" role="img" aria-label="Énergie par jour de la semaine">
+      <line x1="0" x2={W} y1={y(target)} y2={y(target)} class="target" />
+      {days.map((x, i) => {
+        const cx = i * slot + slot / 2;
+        const future = x.d > todayStr;
+        const v = x.value;
+        const h = v == null ? 0 : Math.max(3, base - y(v));
+        const r = Math.min(6, bw / 2, h / 2);
+        const left = cx - bw / 2;
+        const tp = base - h;
+        return (
+          <g key={x.d} class={'wb' + (x.d === todayStr ? ' today' : '') + (future ? ' future' : '')} onClick={() => !future && onPick?.(x.d)}>
+            <rect x={cx - slot / 2} y="0" width={slot} height={H} fill="transparent" />
+            {v == null ? (
+              <rect x={left} y={base - 3} width={bw} height="3" rx="1.5" class="wb-empty" />
+            ) : (
+              <path
+                d={`M${left},${base} V${tp + r} Q${left},${tp} ${left + r},${tp} H${left + bw - r} Q${left + bw},${tp} ${left + bw},${tp + r} V${base} Z`}
+                class={'wb-bar' + (v > target * 1.1 ? ' over' : '')}
+              />
+            )}
+            <text x={cx} y={H - 6} text-anchor="middle" class="wb-day">
+              {parseDate(x.d).toLocaleDateString('fr-FR', { weekday: 'narrow' })}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
   );
 }
 
-/**
- * Barres par jour (ou par semaine), avec ligne de cible facultative.
- * points : [{ key, label, value }]
- */
-export function BarChart({ title, points, target, unit = '', digits = 0, xDays }) {
+function Card({ title, value, unit, sub, children }) {
+  return (
+    <section class="chart-card">
+      <div class="cc-head">
+        <span class="cc-title">{title}</span>
+        <span class="cc-sub">{sub}</span>
+      </div>
+      <div class="cc-value">
+        {value}
+        {unit && <small> {unit}</small>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** Barres par jour (ou par semaine) avec cible facultative. points: [{ key, label, value }] */
+export function BarChart({ title, points, target, unit = '', digits = 0 }) {
   const [sel, setSel] = useState(null);
-  const vals = points.map((p) => p.value);
-  const has = vals.some((v) => v != null);
-  const [, hi] = niceDomain(vals, target ? [target] : [], 0.1, true);
-  const y = (v) => PAD.t + IH - (v / hi) * IH;
+  const H = 120;
+  const top = 6;
+  const base = H - 4;
+  const vals = points.map((p) => p.value).filter((v) => v != null);
+  const max = Math.max(1, ...(target ? [target * 1.15] : []), ...vals.map((v) => v * 1.08));
+  const y = (v) => base - (v / max) * (base - top);
   const n = points.length;
-  const slot = IW / Math.max(n, 1);
-  const gap = Math.min(2, slot * 0.25);
-  const bw = Math.max(1.5, slot - gap);
-  const s = sel != null ? points[sel] : null;
+  const slot = W / Math.max(n, 1);
+  const gap = Math.min(3, slot * 0.3);
+  const bw = Math.max(2, slot - gap);
   const last = [...points].reverse().find((p) => p.value != null);
-  const display = s
-    ? `${s.label} · ${fmtNum(s.value, digits)} ${unit}`
-    : last
-      ? `${last.label} · ${fmtNum(last.value, digits)} ${unit}`
-      : '';
-  const fmtAxis = (t) => (t >= 10000 ? `${Math.round(t / 1000)}k` : fmtNum(Math.round(t)));
+  const s = sel != null ? points[sel] : last;
 
   return (
-    <Frame title={title} display={display} empty={!has}>
-      <svg viewBox={`0 0 ${W} ${H}`} class="chart" role="img" aria-label={title} onMouseLeave={() => setSel(null)}>
-        <YAxis ticks={target ? [0, target] : [0, nice(hi * 0.6)]} y={y} fmt={fmtAxis} />
-        {points.map((p, i) => {
-          if (p.value == null) return null;
-          const x = PAD.l + i * slot + gap / 2;
-          const h = Math.max(1, PAD.t + IH - y(p.value));
-          const r = Math.min(4, bw / 2, h);
-          const top = PAD.t + IH - h;
-          // barre arrondie en haut (4 px), ancrée sur la ligne de base
-          const d = `M${x},${PAD.t + IH} V${top + r} Q${x},${top} ${x + r},${top} H${x + bw - r} Q${x + bw},${top} ${x + bw},${top + r} V${PAD.t + IH} Z`;
-          return <path key={p.key} d={d} class={'bar' + (sel === i ? ' sel' : '') + (sel != null && sel !== i ? ' dim' : '')} />;
-        })}
-        {target && (
-          <line x1={PAD.l} x2={W - PAD.r} y1={y(target)} y2={y(target)} class="target" />
-        )}
-        <line x1={PAD.l} x2={W - PAD.r} y1={PAD.t + IH} y2={PAD.t + IH} class="base" />
-        {xDays ? <XLabels days={xDays} /> : (
-          <>
-            <text x={PAD.l} y={H - 6} class="axis">{points[0]?.label}</text>
-            <text x={W - PAD.r} y={H - 6} text-anchor="end" class="axis">{points[n - 1]?.label}</text>
-          </>
-        )}
-        {/* zones de toucher plus larges que les barres */}
-        {points.map((p, i) => (
-          <rect key={'h' + p.key} x={PAD.l + i * slot} y={PAD.t} width={slot} height={IH} fill="transparent"
-            onClick={() => setSel(sel === i ? null : i)} onMouseEnter={() => setSel(i)} />
-        ))}
-      </svg>
-    </Frame>
+    <Card title={title} value={s ? fmtNum(s.value, digits) : '–'} unit={s ? unit : ''} sub={s ? s.label : 'aucune donnée'}>
+      {vals.length ? (
+        <svg viewBox={`0 0 ${W} ${H}`} class="chart" role="img" aria-label={title} onMouseLeave={() => setSel(null)}>
+          {points.map((p, i) => {
+            if (p.value == null) return null;
+            const x = i * slot + gap / 2;
+            const h = Math.max(2, base - y(p.value));
+            const r = Math.min(4, bw / 2, h / 2);
+            const tp = base - h;
+            return (
+              <path
+                key={p.key}
+                d={`M${x},${base} V${tp + r} Q${x},${tp} ${x + r},${tp} H${x + bw - r} Q${x + bw},${tp} ${x + bw},${tp + r} V${base} Z`}
+                class={'bar' + (sel != null && sel !== i ? ' dim' : '')}
+              />
+            );
+          })}
+          {target && <line x1="0" x2={W} y1={y(target)} y2={y(target)} class="target" />}
+          {points.map((p, i) => (
+            <rect key={'h' + p.key} x={i * slot} y="0" width={slot} height={H} fill="transparent"
+              onClick={() => setSel(sel === i ? null : i)} onMouseEnter={() => setSel(i)} />
+          ))}
+        </svg>
+      ) : (
+        <p class="cc-empty">Pas encore de données.</p>
+      )}
+    </Card>
   );
 }
 
-/** Poids : pesées (points) + moyenne glissante 7 jours (ligne). */
+/** Poids : moyenne glissante 7 jours (ligne) + pesées (points discrets). */
 export function WeightChart({ days, weights }) {
   const [sel, setSel] = useState(null);
+  const H = 120;
+  const top = 10;
+  const base = H - 10;
   const map = new Map(weights.map((w) => [w.date, w.kg]));
-  // moyenne glissante sur 7 jours de calendrier (inclut les pesées d'avant la période)
   const pts = days.map((d) => {
     const win = [];
     for (let k = 6; k >= 0; k--) {
@@ -154,43 +145,41 @@ export function WeightChart({ days, weights }) {
     }
     return { d, kg: map.get(d) ?? null, avg: win.length ? win.reduce((a, b) => a + b, 0) / win.length : null };
   });
-  const has = pts.some((p) => p.kg != null);
-  const [lo, hi] = niceDomain(pts.map((p) => p.kg), pts.map((p) => p.avg), 0.15);
-  const y = (v) => PAD.t + IH - ((v - lo) / (hi - lo)) * IH;
-  const x = (i) => PAD.l + (days.length > 1 ? (i / (days.length - 1)) * IW : IW / 2);
+  const all = pts.flatMap((p) => [p.kg, p.avg]).filter((v) => v != null);
+  const lo = all.length ? Math.min(...all) - 0.4 : 0;
+  const hi = all.length ? Math.max(...all) + 0.4 : 1;
+  const y = (v) => base - ((v - lo) / (hi - lo)) * (base - top);
+  const x = (i) => (days.length > 1 ? 6 + (i / (days.length - 1)) * (W - 12) : W / 2);
   let path = '';
   pts.forEach((p, i) => {
-    if (p.avg == null) return;
-    path += `${path ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.avg).toFixed(1)} `;
+    if (p.avg != null) path += `${path ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.avg).toFixed(1)} `;
   });
-  const s = sel != null ? pts[sel] : [...pts].reverse().find((p) => p.kg != null || p.avg != null);
-  const display = s ? `${fmtShort(s.d)} · ${s.kg != null ? fmtNum(s.kg, 1) + ' kg' : 'pas de pesée'} · moy. ${fmtNum(s.avg, 1)}` : '';
-  const slot = IW / Math.max(days.length, 1);
+  const lastAvg = [...pts].reverse().find((p) => p.avg != null);
+  const firstAvg = pts.find((p) => p.avg != null);
+  const s = sel != null ? pts[sel] : lastAvg;
+  const delta = lastAvg && firstAvg && lastAvg !== firstAvg ? lastAvg.avg - firstAvg.avg : null;
+  const slot = W / Math.max(days.length, 1);
+  const sub = sel != null
+    ? `${fmtShort(s.d)}${s.kg != null ? ` · pesée ${fmtNum(s.kg, 1)}` : ''}`
+    : delta != null
+      ? `${delta > 0 ? '+' : ''}${fmtNum(Math.round(delta * 10) / 10, 1)} kg sur la période`
+      : 'moyenne 7 jours';
 
   return (
-    <Frame
-      title="Poids"
-      display={display}
-      empty={!has}
-      legend={
-        <div class="legend">
-          <span><i class="lg-dot" /> pesée</span>
-          <span><i class="lg-line" /> moyenne 7 jours</span>
-        </div>
-      }
-    >
-      <svg viewBox={`0 0 ${W} ${H}`} class="chart" role="img" aria-label="Courbe du poids" onMouseLeave={() => setSel(null)}>
-        <YAxis ticks={[lo + (hi - lo) * 0.15, lo + (hi - lo) * 0.85].map((t) => Math.round(t * 2) / 2)} y={y} fmt={(t) => fmtNum(t, 1)} />
-        <line x1={PAD.l} x2={W - PAD.r} y1={PAD.t + IH} y2={PAD.t + IH} class="base" />
-        <path d={path} class="line" />
-        {pts.map((p, i) => p.kg != null && <circle key={p.d} cx={x(i)} cy={y(p.kg)} r={sel === i ? 5 : 3.5} class="dot" />)}
-        {sel != null && <line x1={x(sel)} x2={x(sel)} y1={PAD.t} y2={PAD.t + IH} class="cross" />}
-        <XLabels days={days} />
-        {days.map((d, i) => (
-          <rect key={'h' + d} x={x(i) - slot / 2} y={PAD.t} width={slot} height={IH} fill="transparent"
-            onClick={() => setSel(sel === i ? null : i)} onMouseEnter={() => setSel(i)} />
-        ))}
-      </svg>
-    </Frame>
+    <Card title="Poids" value={s?.avg != null ? fmtNum(Math.round(s.avg * 10) / 10, 1) : '–'} unit={s?.avg != null ? 'kg' : ''} sub={all.length ? sub : 'aucune pesée'}>
+      {all.length ? (
+        <svg viewBox={`0 0 ${W} ${H}`} class="chart" role="img" aria-label="Poids, moyenne sur 7 jours" onMouseLeave={() => setSel(null)}>
+          {pts.map((p, i) => p.kg != null && <circle key={p.d} cx={x(i)} cy={y(p.kg)} r="2.5" class="wdot" />)}
+          <path d={path} class="line" />
+          {sel != null && pts[sel].avg != null && <circle cx={x(sel)} cy={y(pts[sel].avg)} r="5" class="ldot" />}
+          {days.map((d, i) => (
+            <rect key={'h' + d} x={x(i) - slot / 2} y="0" width={slot} height={H} fill="transparent"
+              onClick={() => setSel(sel === i ? null : i)} onMouseEnter={() => setSel(i)} />
+          ))}
+        </svg>
+      ) : (
+        <p class="cc-empty">Pas encore de pesée.</p>
+      )}
+    </Card>
   );
 }

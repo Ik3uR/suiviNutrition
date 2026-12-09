@@ -133,6 +133,10 @@ const PATHS = {
   edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
   check: 'M5 12l5 5 9-10',
   download: 'M12 4v11M7 10l5 5 5-5M5 20h14',
+  up: 'M6 15l6-6 6 6',
+  down: 'M6 9l6 6 6-6',
+  today: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 3a9 9 0 0 1 9 9h-9z',
+  week: 'M5 20V14M10 20V9M15 20v-8M20 20V6',
 };
 
 export function Icon({ name, size = 22, fill }) {

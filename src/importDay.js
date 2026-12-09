@@ -107,7 +107,6 @@ export function parseDay(text) {
   const day = {
     date,
     poids_kg: optNum(data.poids_kg, 'poids_kg', 30, 250),
-    pas: optNum(data.pas, 'pas', 0, 150000),
     sommeil_h: optNum(data.sommeil_h, 'sommeil_h', 0, 24),
     eau_l: optNum(data.eau_l, 'eau_l', 0, 15),
     notes: data.notes == null ? '' : String(data.notes),
@@ -180,8 +179,8 @@ export function parseDay(text) {
     });
   });
 
-  if (!day.foods.length && !day.sessions.length && day.poids_kg == null && day.pas == null && day.sommeil_h == null && day.eau_l == null && !day.notes) {
-    errors.push('La journée est vide : aucun repas, séance, pas, poids, sommeil, eau ni note.');
+  if (!day.foods.length && !day.sessions.length && day.poids_kg == null && day.sommeil_h == null && day.eau_l == null && !day.notes) {
+    errors.push('La journée est vide : aucun repas, séance, poids, sommeil, eau ni note.');
   }
   return errors.length ? { errors } : { day };
 }
@@ -324,6 +323,6 @@ export async function commitDay(p) {
     );
     if (p.sessions.length) await db.sessions.bulkAdd(p.sessions);
     if (p.poids_kg != null) await db.weights.put({ date: p.date, kg: p.poids_kg });
-    await db.days.put({ date: p.date, pas: p.pas, sommeil_h: p.sommeil_h, eau_l: p.eau_l, notes: p.notes, importedAt: now });
+    await db.days.put({ date: p.date, sommeil_h: p.sommeil_h, eau_l: p.eau_l, notes: p.notes, importedAt: now });
   });
 }

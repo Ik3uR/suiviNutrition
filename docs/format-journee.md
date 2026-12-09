@@ -1,14 +1,13 @@
 # Format d'import d'une journée (version 2)
 
 Une journée = un objet JSON. Coller dans l'app : **Importer** → aperçu → valider.
-Si la date existe déjà, l'app demande confirmation puis **remplace toute la journée** (aliments, séances, poids, pas, sommeil, eau, notes).
+Si la date existe déjà, l'app demande confirmation puis **remplace toute la journée** (aliments, séances, poids, sommeil, eau, notes).
 
 ```json
 {
   "version": 2,
   "date": "2026-12-08",
   "poids_kg": 74.5,
-  "pas": 9500,
   "sommeil_h": 7.5,
   "eau_l": 2,
   "repas": [
@@ -34,7 +33,7 @@ Si la date existe déjà, l'app demande confirmation puis **remplace toute la jo
 |---|---|---|
 | `version` | 1 ou 2 | 1 = ancien format (sans `ciqual` ni `source`) : accepté |
 | `date` | `"AAAA-MM-JJ"` | obligatoire |
-| `poids_kg`, `pas`, `sommeil_h`, `eau_l` | nombre ou `null` | `null` reste vide (jamais compté 0) |
+| `poids_kg`, `sommeil_h`, `eau_l` | nombre ou `null` | `null` reste vide (jamais compté 0) |
 | `repas[].moment` | `petit-dejeuner`, `dejeuner`, `collation`, `diner` | |
 | `aliments[].nom` | texte | obligatoire |
 | `aliments[].grammes` | nombre | obligatoire |

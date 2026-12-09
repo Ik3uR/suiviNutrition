@@ -200,7 +200,6 @@ function Preview({ p, existing, onChangeFood }) {
         <h3>Journée</h3>
         <div class="mini-stats">
           <div><b>{fmtNum(p.poids_kg, 1)}</b><span>kg</span></div>
-          <div><b>{fmtNum(p.pas)}</b><span>pas</span></div>
           <div><b>{fmtNum(p.sommeil_h, 1)}</b><span>h sommeil</span></div>
           <div><b>{fmtNum(p.eau_l, 1)}</b><span>L d'eau</span></div>
         </div>

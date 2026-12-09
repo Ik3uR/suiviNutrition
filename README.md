@@ -1,6 +1,6 @@
 # Suivi Nutrition
 
-Tableau de bord personnel (PWA iPhone) : nutrition, effort, pas, sommeil, poids.
+Tableau de bord personnel (PWA iPhone) : nutrition, effort, sommeil, poids.
 Les journées sont racontées à Claude, qui produit un JSON ; l'app l'importe, **recalcule tout avec Ciqual**, et affiche bilans et courbes.
 Toutes les données restent **dans le téléphone** : aucun compte, aucun serveur, aucune donnée dans ce dépôt.
 
@@ -25,9 +25,9 @@ Format détaillé : [`docs/format-journee.md`](docs/format-journee.md).
 
 | Vue | Contenu |
 |---|---|
-| **Jour** | Anneau kcal vs cible, protéines / glucides / lipides, fiabilité (% des kcal sourcées), pas, sommeil, eau, poids, séances, repas aliment par aliment avec leur source, notes |
-| **Semaine** | Moyennes, jours dans la cible, protéines, pas, effort, poids moyen et évolution, barre kcal jour par jour |
-| **Courbes** | 30 jours ou 3 mois : poids (pesées + moyenne 7 jours), énergie, protéines, pas, effort par semaine |
+| **Jour** | Anneau kcal vs cible, protéines / glucides / lipides, fiabilité (% des kcal sourcées), sommeil, eau, poids, séances, repas aliment par aliment avec leur source, notes |
+| **Semaine** | Moyennes, jours dans la cible, protéines, effort, poids moyen et évolution, barre kcal jour par jour |
+| **Courbes** | 30 jours ou 3 mois : poids (pesées + moyenne 7 jours), énergie, protéines, effort par semaine |
 
 Cible fixe : **2 000 kcal · 130 g protéines · 225 g glucides · 65 g lipides**. Elle ne varie jamais avec l'effort ; la dépense des séances est indicative.
 
