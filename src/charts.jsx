@@ -38,6 +38,7 @@ export function WeekBars({ days, target, onPick, todayStr }) {
   return (
     <svg viewBox={`0 0 ${W} ${H}`} class="chart" role="img" aria-label="Énergie par jour de la semaine">
       <line x1="0" x2={W} y1={y(target)} y2={y(target)} class="target" />
+      <text x={W} y={y(target) - 6} text-anchor="end" class="t-label">CIBLE</text>
       {days.map((x, i) => {
         const cx = i * slot + slot / 2;
         const future = x.d > todayStr;
@@ -54,7 +55,8 @@ export function WeekBars({ days, target, onPick, todayStr }) {
             ) : (
               <path
                 d={`M${left},${base} V${tp + r} Q${left},${tp} ${left + r},${tp} H${left + bw - r} Q${left + bw},${tp} ${left + bw},${tp + r} V${base} Z`}
-                class={'wb-bar' + (v > target * 1.1 ? ' over' : '')}
+                class={'wb-bar grow-y' + (v > target * 1.1 ? ' over' : '')}
+                style={{ animationDelay: `${120 + i * 55}ms` }}
               />
             )}
             <text x={cx} y={H - 6} text-anchor="middle" class="wb-day">
@@ -75,7 +77,7 @@ function Card({ title, value, unit, sub, children }) {
         <span class="cc-sub">{sub}</span>
       </div>
       <div class="cc-value">
-        {value}
+        <span class="num">{value}</span>
         {unit && <small> {unit}</small>}
       </div>
       {children}
@@ -113,7 +115,8 @@ export function BarChart({ title, points, target, unit = '', digits = 0 }) {
               <path
                 key={p.key}
                 d={`M${x},${base} V${tp + r} Q${x},${tp} ${x + r},${tp} H${x + bw - r} Q${x + bw},${tp} ${x + bw},${tp + r} V${base} Z`}
-                class={'bar' + (sel != null && sel !== i ? ' dim' : '')}
+                class={'bar grow-y' + (sel != null && sel !== i ? ' dim' : '')}
+                style={{ animationDelay: `${Math.round((i / n) * 400)}ms` }}
               />
             );
           })}
@@ -169,8 +172,8 @@ export function WeightChart({ days, weights }) {
     <Card title="Poids" value={s?.avg != null ? fmtNum(Math.round(s.avg * 10) / 10, 1) : '–'} unit={s?.avg != null ? 'kg' : ''} sub={all.length ? sub : 'aucune pesée'}>
       {all.length ? (
         <svg viewBox={`0 0 ${W} ${H}`} class="chart" role="img" aria-label="Poids, moyenne sur 7 jours" onMouseLeave={() => setSel(null)}>
-          {pts.map((p, i) => p.kg != null && <circle key={p.d} cx={x(i)} cy={y(p.kg)} r="2.5" class="wdot" />)}
-          <path d={path} class="line" />
+          {pts.map((p, i) => p.kg != null && <circle key={p.d} cx={x(i)} cy={y(p.kg)} r="2.5" class="wdot" style={{ animationDelay: `${300 + (i / days.length) * 600}ms` }} />)}
+          <path d={path} class="line draw" pathLength="1" />
           {sel != null && pts[sel].avg != null && <circle cx={x(sel)} cy={y(pts[sel].avg)} r="5" class="ldot" />}
           {days.map((d, i) => (
             <rect key={'h' + d} x={x(i) - slot / 2} y="0" width={slot} height={H} fill="transparent"

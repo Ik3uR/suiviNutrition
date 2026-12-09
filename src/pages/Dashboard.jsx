@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'preact/hooks';
-import { BarChart, Ring, WeekBars, WeightChart } from '../charts.jsx';
+import { BarChart, WeekBars, WeightChart } from '../charts.jsx';
 import { CLAUDE_INSTRUCTIONS } from '../claude.js';
 import { dayContent, db, deleteDay, useLive } from '../db.js';
 import { sessionSummary, TYPES } from '../effort.js';
-import { Icon, Segmented, Sheet, toast } from '../ui.jsx';
+import { CountUp, Icon, Segmented, Sheet, toast } from '../ui.jsx';
 import {
   addDays, avg, fmtDay, fmtNum, fmtShort, gapLevel, MEALS, parseDate, r0, r1, reliability, SOURCES, sumMacros, TARGETS, today, weekStart,
 } from '../util.js';
@@ -102,29 +102,28 @@ function DayView({ date, setDate, bar }) {
         />
       </TopBar>
 
-      <section class="hero">
-        <Ring value={t.kcal} target={TARGETS.kcal}>
-          <span class="ring-num">{has ? fmtNum(r0(t.kcal)) : '–'}</span>
-          <span class="ring-unit">sur {fmtNum(TARGETS.kcal)} kcal</span>
-          {has && left != null && (
-            <span class={'ring-left' + (left < -TARGETS.kcal * 0.1 ? ' over' : '')}>
-              {left >= 0 ? `reste ${fmtNum(r0(left))}` : `+${fmtNum(r0(-left))}`}
-            </span>
-          )}
-        </Ring>
+      <section class="hero" key={date}>
+        <div class="h-top">
+          <span class="label">Énergie</span>
+          <span class="label">Cible {fmtNum(TARGETS.kcal)}</span>
+        </div>
+        <div class="big">
+          <span class="num">{has ? <CountUp value={r0(t.kcal)} replay={date} /> : '–'}</span>
+          <span class="unit">kcal</span>
+        </div>
+        <Meter value={has ? t.kcal : 0} target={TARGETS.kcal} />
+        {msg && <p class={'status ' + msg[0]}>{msg[1]}</p>}
 
         <div class="macros">
-          <Macro label="Protéines" value={t.p} target={TARGETS.p} overOk />
-          <Macro label="Glucides" value={t.g} target={TARGETS.g} />
-          <Macro label="Lipides" value={t.l} target={TARGETS.l} />
+          <Macro label="Protéines" value={t.p} target={TARGETS.p} overOk date={date} />
+          <Macro label="Glucides" value={t.g} target={TARGETS.g} date={date} />
+          <Macro label="Lipides" value={t.l} target={TARGETS.l} date={date} />
         </div>
-
-        {msg && <p class={'headline ' + msg[0]}><i />{msg[1]}</p>}
       </section>
 
       {empty && (
         <div class="empty-state">
-          <p>Aucune donnée pour ce jour.</p>
+          <p>Rien d'importé pour ce jour.</p>
           <button class="btn primary" onClick={bar.onImport}>Importer la journée</button>
         </div>
       )}
@@ -132,19 +131,22 @@ function DayView({ date, setDate, bar }) {
       {(sessions.length > 0 || weight || day?.sommeil_h != null || day?.eau_l != null) && (
         <div class="facts">
           {sessions.map((s) => (
-            <div key={s.id} class="fact wide">
-              <span class="f-label">{TYPES[s.type]?.label ?? s.type}</span>
-              <span class="f-val">{sessionSummary(s) || '—'}</span>
+            <div key={s.id} class="session">
+              <span class="label">{TYPES[s.type]?.label ?? s.type}</span>
+              <span class="s-val">{sessionSummary(s) || '—'}</span>
             </div>
           ))}
+          <div class="fact-row">
           {weight && <Fact label="Poids" value={fmtNum(weight.kg, 1)} unit="kg" />}
           {day?.sommeil_h != null && <Fact label="Sommeil" value={fmtNum(day.sommeil_h, 1)} unit="h" />}
           {day?.eau_l != null && <Fact label="Eau" value={fmtNum(day.eau_l, 1)} unit="L" />}
+          </div>
         </div>
       )}
 
       {has && (
         <div class="list">
+          <span class="label list-title">Repas</span>
           {MEALS.map((m) => {
             const items = entries.filter((e) => e.meal === m.id);
             if (!items.length) return null;
@@ -155,10 +157,9 @@ function DayView({ date, setDate, bar }) {
                 <button class="meal-row" onClick={() => setOpen(isOpen ? null : m.id)} aria-expanded={isOpen}>
                   <span class="m-name">{m.label}</span>
                   <span class="m-kcal">{fmtNum(r0(mt.kcal))} <small>kcal</small></span>
-                  <Icon name={isOpen ? 'up' : 'down'} size={18} />
+                  <span class="chev"><Icon name="down" size={18} /></span>
                 </button>
-                {isOpen && (
-                  <ul class="foods">
+                <div class="foods-wrap"><ul class="foods">
                     {items.map((e) => (
                       <li key={e.id}>
                         <span class="fd-name">
@@ -169,8 +170,7 @@ function DayView({ date, setDate, bar }) {
                         <span class="fd-k">{fmtNum(r0(e.kcal))}</span>
                       </li>
                     ))}
-                  </ul>
-                )}
+                  </ul></div>
               </div>
             );
           })}
@@ -184,13 +184,26 @@ function DayView({ date, setDate, bar }) {
   );
 }
 
-function Macro({ label, value, target, overOk }) {
+function Meter({ value, target }) {
+  // Échelle jusqu'à 125 % de la cible, repère vertical sur la cible.
+  const max = target * 1.25;
+  const pct = Math.min(100, ((value || 0) / max) * 100);
+  const over = value > target * 1.1;
+  return (
+    <div class="meter">
+      <i class={'fill' + (over ? ' over' : '')} style={{ width: pct + '%' }} />
+      <b class="tick" style={{ left: (100 / 1.25) + '%' }} />
+    </div>
+  );
+}
+
+function Macro({ label, value, target, overOk, date }) {
   const pct = value == null ? 0 : Math.min(100, (value / target) * 100);
   const over = !overOk && value != null && value > target * 1.1;
   return (
     <div class="macro">
-      <span class="mc-label">{label}</span>
-      <span class="mc-val">{fmtNum(r0(value))}<small> / {target} g</small></span>
+      <span class="label">{label}</span>
+      <span class="mc-val"><span class="num">{value == null ? '–' : <CountUp value={r0(value)} replay={date} />}</span><small>/{target}</small></span>
       <span class="mc-track"><i class={over ? 'over' : ''} style={{ width: pct + '%' }} /></span>
     </div>
   );
@@ -199,8 +212,8 @@ function Macro({ label, value, target, overOk }) {
 function Fact({ label, value, unit }) {
   return (
     <div class="fact">
-      <span class="f-label">{label}</span>
-      <span class="f-val">{value}<small> {unit}</small></span>
+      <span class="label">{label}</span>
+      <span class="f-val"><span class="num">{value}</span><small>{unit}</small></span>
     </div>
   );
 }
@@ -242,28 +255,31 @@ function WeekView({ anchor, onPickDay, bar }) {
   return (
     <div class="view">
       {top}
-      <section class="hero week-hero">
-        <span class="wh-label">Moyenne par jour</span>
-        <span class="wh-num">{fmtNum(r0(kcalAvg))}<small> kcal</small></span>
+      <section class="hero week-hero" key={ws}>
+        <span class="label">Moyenne par jour</span>
+        <div class="big">
+          <span class="num">{kcalAvg == null ? '–' : <CountUp value={r0(kcalAvg)} replay={ws} />}</span>
+          <span class="unit">kcal</span>
+        </div>
         <span class="wh-sub">
           {kcalAvg == null
             ? 'Pas encore de journée complète'
             : `${diff > 0 ? '+' : ''}${diff} % vs cible · ${inTarget}/${full.length} jour${full.length > 1 ? 's' : ''} dans la cible`}
         </span>
         <WeekBars days={rows.map((r) => ({ d: r.d, value: r.n ? r.t.kcal : null }))} target={TARGETS.kcal} todayStr={today()} onPick={onPickDay} />
-        <span class="wh-hint">Pointillés = cible {fmtNum(TARGETS.kcal)} kcal · touche un jour pour le détail</span>
+        <span class="wh-hint">Pointillés : cible {fmtNum(TARGETS.kcal)} kcal. Touche un jour pour l'ouvrir.</span>
       </section>
 
-      <div class="facts three">
-        <Fact label="Protéines" value={fmtNum(r0(pAvg))} unit="g / j" />
+      <div class="fact-row" key={'f' + ws}>
+        <Fact label="Protéines" value={fmtNum(r0(pAvg))} unit="g/j" />
         <div class="fact">
-          <span class="f-label">Poids</span>
-          <span class="f-val">{fmtNum(r1(wNow), 1)}<small> kg</small></span>
+          <span class="label">Poids</span>
+          <span class="f-val"><span class="num">{fmtNum(r1(wNow), 1)}</span><small>kg</small></span>
           {wNow != null && wPrev != null && <span class="f-sub">{wNow - wPrev > 0 ? '+' : ''}{fmtNum(r1(wNow - wPrev), 1)} kg</span>}
         </div>
         <div class="fact">
-          <span class="f-label">Effort</span>
-          <span class="f-val">{data.sessions.length}<small> séance{data.sessions.length > 1 ? 's' : ''}</small></span>
+          <span class="label">Effort</span>
+          <span class="f-val"><span class="num">{data.sessions.length}</span><small>séance{data.sessions.length > 1 ? 's' : ''}</small></span>
           {mins > 0 && <span class="f-sub">{fmtNum(mins)} min</span>}
         </div>
       </div>

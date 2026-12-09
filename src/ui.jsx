@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { fmtNum, r0 } from './util.js';
 
 // ---------- Feuille du bas (bottom sheet) ----------
@@ -150,4 +150,36 @@ export function Icon({ name, size = 22, fill }) {
 
 export function Empty({ children }) {
   return <p class="empty">{children}</p>;
+}
+
+const reduce = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Nombre qui défile jusqu'à sa valeur (repart de 0 quand `replay` change). */
+export function CountUp({ value, digits = 0, replay }) {
+  const [shown, setShown] = useState(reduce || value == null ? value : 0);
+  const from = useRef(0);
+  const last = useRef(replay);
+  useEffect(() => {
+    if (value == null || reduce) return setShown(value);
+    if (last.current !== replay) {
+      from.current = 0;
+      last.current = replay;
+    }
+    const start = performance.now();
+    const a = from.current || 0;
+    const dur = 750;
+    let raf;
+    const tick = (t) => {
+      const k = Math.min(1, (t - start) / dur);
+      const e = 1 - Math.pow(1 - k, 3);
+      setShown(a + (value - a) * e);
+      if (k < 1) raf = requestAnimationFrame(tick);
+      else from.current = value;
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value, replay]);
+  if (shown == null) return '–';
+  const f = 10 ** digits;
+  return fmtNum(Math.round(shown * f) / f, digits);
 }

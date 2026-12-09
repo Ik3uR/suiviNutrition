@@ -25,7 +25,7 @@ Format détaillé : [`docs/format-journee.md`](docs/format-journee.md).
 
 | Vue | Contenu |
 |---|---|
-| **Jour** | Anneau kcal vs cible, protéines / glucides / lipides, fiabilité (% des kcal sourcées), sommeil, eau, poids, séances, repas aliment par aliment avec leur source, notes |
+| **Jour** | Total kcal vs cible, protéines / glucides / lipides, fiabilité (% des kcal sourcées), sommeil, eau, poids, séances, repas aliment par aliment avec leur source, notes |
 | **Semaine** | Moyennes, jours dans la cible, protéines, effort, poids moyen et évolution, barre kcal jour par jour |
 | **Courbes** | 30 jours ou 3 mois : poids (pesées + moyenne 7 jours), énergie, protéines, effort par semaine |
 
