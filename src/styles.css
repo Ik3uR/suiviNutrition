@@ -19,7 +19,12 @@
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-html, body { margin: 0; background: var(--bg); color: var(--ink); }
+html, body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  /* Pas de zoom (pincement, double-tap) ni de glissement latéral : défilement vertical seulement. */
+  overflow-x: hidden; overscroll-behavior: none; touch-action: pan-y;
+  max-width: 100%;
+}
 body {
   font: 16px/1.4 var(--text);
   -webkit-text-size-adjust: 100%;

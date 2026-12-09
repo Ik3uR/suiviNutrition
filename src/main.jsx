@@ -11,4 +11,9 @@ import './styles.css';
 // Demande à iOS de ne jamais effacer les données de l'app.
 navigator.storage?.persist?.().catch(() => {});
 
+// Safari ignore parfois user-scalable=no : on bloque aussi le geste de pincement.
+for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) {
+  document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+}
+
 render(<App />, document.getElementById('app'));
